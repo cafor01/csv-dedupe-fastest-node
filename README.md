@@ -105,7 +105,10 @@ Run the Python entry (standard library only) in the grading environment:
 python3 -P -s main.py
 ```
 
-It creates `/output/entry.txt`; `OUTPUT_DIR` overrides the output directory.
+It creates `/output/entry.txt`; a nonempty `OUTPUT_DIR` overrides the directory.
+Before creating output, the writer validates the embedded text's 1..1000-character
+budget, nonblank content, exactly one final LF, and absence of CR/NUL characters.
+It writes the UTF-8 bytes directly, preserving the text without newline conversion.
 From the parent working directory, generate and inspect the Node text:
 
 ```sh

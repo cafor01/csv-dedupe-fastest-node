@@ -23,12 +23,19 @@ for (const file of readdirSync('/input')) {
 
 
 def main():
-    text = TEXT.rstrip("\n") + "\n"
-    if not 1 <= len(text) <= 1000:
+    text = TEXT
+    if not 1 <= len(text) <= 1000 or not text.strip():
         raise ValueError("Entry must contain 1..1000 characters")
-    output = Path(os.environ.get("OUTPUT_DIR", "/output"))
+    if "\r" in text or "\0" in text:
+        raise ValueError("Entry must not contain CR or NUL characters")
+    if not text.endswith("\n") or text.endswith("\n\n"):
+        raise ValueError("Entry must end with exactly one newline")
+    output_dir = os.environ.get("OUTPUT_DIR", "/output")
+    if not output_dir:
+        raise ValueError("OUTPUT_DIR must be a nonempty directory path")
+    output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    (output / "entry.txt").write_text(text, encoding="utf-8", newline="\n")
+    (output / "entry.txt").write_bytes(text.encode("utf-8"))
 
 
 if __name__ == "__main__":
