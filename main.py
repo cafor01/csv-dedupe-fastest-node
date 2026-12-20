@@ -1,24 +1,24 @@
 from pathlib import Path
 import os
 
-TEXT = r"""// Single pass, whole-line Set; preserve CR bytes.
+TEXT = r"""// Whole-line data dedupe; keep header separate and CR bytes.
 import {readdirSync, readFileSync, mkdirSync, writeFileSync} from 'node:fs';
-const file = readdirSync('/input').find(name => name.endsWith('.in'));
-const id = file.slice(0, -3);
-const rows = readFileSync('/input/' + file, 'utf8').split('\n');
-if (rows[rows.length - 1] === '') rows.pop();
-const header = rows[0];
-const seen = new Set(); // Header separate from data.
-const out = header === undefined ? [] : [header];
-for (let i = 1, n = rows.length; i < n; i++) {
-  const row = rows[i];
-  if (!seen.has(row)) {
-    seen.add(row);
-    out.push(row);
-  }
-}
 mkdirSync('/output', {recursive: true});
-writeFileSync('/output/' + id + '.out', out.length ? out.join('\n') + '\n' : '');
+for (const file of readdirSync('/input')) {
+  if (!file.endsWith('.in')) continue;
+  const id = file.slice(0, -3);
+  const rows = readFileSync('/input/' + file, 'utf8').split('\n');
+  if (rows.at(-1) === '') rows.pop();
+  const out = rows.length ? [rows[0]] : [], seen = new Set();
+  for (let i = 1, n = rows.length; i < n; i++) {
+    const row = rows[i];
+    if (!seen.has(row)) {
+      seen.add(row);
+      out.push(row);
+    }
+  }
+  writeFileSync('/output/' + id + '.out', out.length ? out.join('\n') + '\n' : '');
+}
 """
 
 

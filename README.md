@@ -4,95 +4,117 @@
 [![rank](https://make.fun/badge/u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96/cafor01/csv-dedupe-fastest-node/rank.svg)](https://make.fun/bounty/u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96)
 [![reward](https://make.fun/badge/u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96/cafor01/csv-dedupe-fastest-node/reward.svg)](https://make.fun/bounty/u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-jackxyz72-fastest-csv-dedupe-sprint-in-node-23c99a96)
 
-`main.py` writes one UTF-8 judged text, `entry.txt`: a complete, dependency-free
-Node ES module named `main.mjs`. The final text is 729 ASCII characters/bytes,
-including exactly one trailing newline, within the gate's 1..1000 characters.
-The task and judge brief in the kit's `RULES.txt` were checked locally.
+`main.py` writes one UTF-8 judged text, `entry.txt`: a complete Node ES module
+named `main.mjs`, with no dependencies. The final text is **700 ASCII
+characters/bytes including exactly one trailing LF**, within the 1..1000-character
+gate. The task and judge brief in the kit's `RULES.txt` were checked locally.
 
-The Node program discovers the single `.in` file in `/input`, preserves its full
-id (including dots), and writes `/output/<id>.out`. It performs one synchronous
-UTF-8 read, splits on LF, scans data rows once with an indexed loop and a cached
-bound, then performs one write. Set lookups preserve first occurrence and order;
-`push` plus `join` builds the output. Expected time is linear in input size with
-memory proportional to the input plus unique rows. No CSV field parsing, trimming,
-per-row regular expressions, string accumulation, dependencies or console output.
+The Node text handles each `.in` file in `/input`, preserving its full id including
+dots and writing `/output/<id>.out`. It creates the output directory once, reads
+each file once with synchronous UTF-8 I/O, splits on LF, scans the data rows with
+an indexed Set `has`/`add` loop, and writes once using array `push` and `join`.
+The Set is new for each file. Expected time is linear in input bytes; memory is
+proportional to one input file plus its retained rows. This is a whole-file batch
+program, not a streaming implementation. No field parsing, trimming, regex in the
+row loop, string accumulation or console output.
 
 Edge-case decisions:
 
-- Pop exactly one final empty split element. A double trailing LF therefore
-  retains one genuinely empty data row; duplicate empty data rows collapse normally.
-- Keep the header out of the seen Set. It is emitted once in its header role;
-  a data row equal to it survives once as data. This follows the task's explicit
-  distinction between the header and duplicate **data** rows.
-- Preserve every CR byte. CRLF input retains CRLF output; mixed LF/CRLF rows
-  remain different whole-line strings. No implicit normalization or loss of spaces.
-- An empty file produces an empty output file. Header-only input emits that
-  header followed by LF. A real empty header is preserved as an empty line.
-- Every retained line gets its final LF, including an input row lacking one.
-- Create `/output` recursively once, making an absent directory work without
-  adding per-row work. Exactly one `.in` file is the task's precondition.
+- Drop exactly one final empty split element. Double trailing LF retains one
+  genuine blank data row; repeated blank data rows deduplicate normally.
+- Keep the header separate from the data Set. A row equal to the header survives
+  once as data: the task specifically deduplicates **data** rows.
+- Preserve CR bytes. CRLF input retains CRLF output, and mixed LF/CRLF rows stay
+  distinct. Spaces and all other row characters remain unchanged.
+- Empty input produces empty output. Input consisting only of `"\n"` produces
+  `"\n"`, preserving its empty header. The previous entry already did this:
+  empty input split to `['']`, the pop left `[]`, and `header` was undefined.
+  GPT's claimed empty-file defect was incorrect; no bug fix was needed.
+- Every retained line receives its final LF, even if the input lacked one.
+- Process all matching input files with independent seen Sets. The required
+  single-file case works identically. No matching files produces no `.out` file.
+  Inputs are assumed to be regular UTF-8 files as specified by the task; a
+  directory ending in `.in` is outside this assumption.
 
-Local validation uses Node v24.22.1 and Python 3.12.3. The final program passes
-20 byte-exact cases: basic duplicates, header-equal data, single/double/triple
-trailing LF, no final LF, header-only with/without LF, empty file, empty header,
-empty header with data, duplicate blank rows, CRLF, CRLF blank rows, CRLF
-header-equal data, mixed endings, significant spaces, quoted whole lines, Unicode,
-and Set-sensitive names (`__proto__`, `constructor`). Each case verifies discovery,
-mirrored filenames, absent output directory creation, no console output, and
-exactly one input read and output write. Another 80 seeded randomized cases pass
-against an independent streaming/list reference.
+Local verification uses Node v24.22.1 and Python 3.12.3. All seven benchmark
+variants passed the same **54 byte-exact single-file cases**: the previous 20
+explicit cases, four additional empty-header/CR cases, and 30 seeded randomized
+cases checked against an independent streaming/list reference. These include
+empty input, lone LF, header-equal data, CRLF, double/triple trailing LF, duplicate
+blank rows, header-only input, no final LF, significant spaces, Unicode, mixed
+endings and quoted whole lines. Tests check no console output, output-directory
+creation, id mirroring, ignored non-input files, and one read/write per file.
 
-Scratch scripts, fixtures, revision snapshots and raw timings remain in `../work/`,
-outside the submitted repository. A small Node preload adapter redirects only
-`/input` and `/output` filesystem paths into those fixtures; the exact unmodified
-`main.mjs` text runs on real files. Both comparison implementations use identical
-I/O and edge-case decisions.
+A four-input fixture includes duplicate rows shared across files, empty input,
+and a lone LF. All three multi-file variants produce all four correct outputs;
+the four original single-file variants produce only one, as their code specifies.
+The chosen final text also passed the earlier 20-case suite again. Entry generation
+was tested normally and with `python3 -P -s`; output equals `work/main.mjs`
+byte-for-byte, with exactly one trailing newline and a checked character budget.
 
-Benchmark: 200,000 data rows, 100,000 unique rows followed by their duplicates
-(50% duplicates), 4,000,009 input bytes. Fresh-process wall times include Node
-startup, the test adapter, reading and writing, with a warm filesystem cache.
-Seven interleaved runs per Set variant, rotating/reversing execution order:
+Benchmark: 200,000 data rows, 100,000 unique rows followed by their duplicates,
+50% duplicates, 4,000,009 input bytes. One unmeasured warmup per variant, then two
+blocks of 15 interleaved fresh-process runs per variant, rotating and reversing
+execution order (30 measurements each). Wall time includes Node startup, a
+filesystem-path test adapter, and real synchronous I/O on a warm filesystem cache.
+Every timed output was checked byte-for-byte. Block medians show substantial
+load variation; small aggregate differences should not be treated as guarantees.
 
-| Implementation | Median |
-| --- | ---: |
-| v1: shift + for-of + Set | 152.063 ms |
-| v2: indexed loop + Set | 134.324 ms |
-| Final v3: indexed loop, cached bound + Set | 139.268 ms |
-| Corrected `[...new Set(data)]` baseline | 130.574 ms |
-| Naive `filter` + `indexOf` baseline | Timed out at 240,000 ms (one run) |
+| Variant | Characters | Median ms | Block 1 ms | Block 2 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Previous entry | 729 | 142.992 | 150.085 | 139.180 |
+| Gemini unified loop | 673 | 142.654 | 205.779 | 135.997 |
+| GPT one-add, readable names | 749 | 138.673 | 141.941 | 129.399 |
+| Set-spread, single file | 543 | 138.852 | 188.624 | 129.720 |
+| **Final: multi-file has/add** | 700 | 135.951 | 192.472 | 133.546 |
+| Multi-file one-add | 750 | 132.385 | 194.542 | 131.829 |
+| Multi-file Set-spread | 557 | 161.368 | 212.759 | 142.749 |
 
-The final loop is close to the built-in Set-spread baseline here, which was
-about 6% faster by median; these measurements do not establish a speed win over
-Set-spread. The explicit loop exposes the header/data boundary and first-seen
-logic for review. The quadratic baseline did not finish within four minutes.
-Its timed attempt preceded the interleaved comparison. Earlier non-interleaved
-medians (v1 255.287 ms, v2 864.499 ms, spread 527.014 ms) were affected by varying
-load, including overlap with the naive run, and are not used for comparison.
-Final runs ranged from 123.741 to 244.256 ms; timings are local observations,
-not contest scores or guarantees.
+A focused follow-up used 40 alternating-order pairs of the multi-file has/add
+and one-add loops. Medians were **128.303 ms has/add** and **137.432 ms one-add**.
+The median paired one-add/has-add ratio was 0.988; its deterministic paired-ratio
+bootstrap 95% interval was 0.965..1.023 (10,000 resamples). One-add won 23/40 pairs.
+That does not establish a reliable advantage, so the final text keeps the clear
+has/add loop. Neither the first benchmark's 2.6% aggregate one-add advantage nor
+the follow-up's reversed medians alone justify a speed claim.
 
-Three authored versions were tested: v1 used `shift` and `for...of`; v2 avoided
-shifting with an indexed loop; v3 cached the bound and clarified the header/CR
-comments. All three passed the same explicit cases. Small loop differences are
-runtime-sensitive; the indexed loop makes the single data pass easy to inspect.
+Reviewer decisions:
 
-To generate the entry in the grading environment (Python standard library only):
+- Adopt the accurate whole-line/header/CR comment. Splitting and joining make
+  unqualified "single pass" misleading even though the data-dedupe loop is one pass.
+- Adopt multi-file handling: the readable has/add version is 700 characters,
+  29 fewer than the previous entry, with one clear outer loop.
+- Adopt `rows.at(-1)` for the one trailing pop; no per-row work is added.
+- Reject the one-add size invariant without a reproducible timing benefit. It is
+  correct, but needs a comment explaining that output length includes the header.
+- Keep separate header setup instead of Gemini's unified loop, which adds header
+  branches per row without a consistent measured speed benefit. Gemini's fenced
+  code actually measures 673 characters with final LF, rather than its stated 675.
+- Reject Set-spread for the final version: it needs a data-array slice, and the
+  multi-file version showed no reliable speed advantage in this run. Its shorter
+  text remains a valid baseline. Keep readable names instead of single-letter golf.
+
+Raw timings, variants, fixtures and local scripts are in `../work/review-sprint/`,
+outside the submitted repository. The existing `../work/redirect.cjs` preload
+redirects `/input` and `/output` to fixtures, so the exact Node text runs unchanged.
+No network, kit CLI, wallets or GitHub operations are needed.
+
+Run the Python entry (standard library only) in the grading environment:
 
 ```sh
 python3 -P -s main.py
 ```
 
-This creates `/output/entry.txt`. `OUTPUT_DIR` overrides `/output`. For local use
-from the parent working directory:
+It creates `/output/entry.txt`; `OUTPUT_DIR` overrides the output directory.
+From the parent working directory, generate and inspect the Node text:
 
 ```sh
 OUTPUT_DIR=work/out python3 entry/main.py
-cp work/out/entry.txt work/main.mjs
+cat work/out/entry.txt
 ```
 
-Save the generated text as `main.mjs` and run `node main.mjs` in an environment
-providing `/input/<id>.in`; it writes `/output/<id>.out`. The Node text uses the
-specified absolute paths; `OUTPUT_DIR` configures only the Python text writer.
-The writer validates the complete text length before writing with one final LF.
+Save that text as `main.mjs` and run `node main.mjs` with `/input/<id>.in`
+available. Node writes `/output/<id>.out`. `OUTPUT_DIR` configures the Python
+writer only; the Node text uses the task's absolute paths.
 
 License: MIT; copyright cafor01.
